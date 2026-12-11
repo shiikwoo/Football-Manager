@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Euro Football Pro Manager 26/27</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- TELA INICIAL (MENU + CRIAÇÃO DE TÉCNICO) -->
+  <div id="start-screen" class="screen active">
+    <div class="start-container">
+      <div class="start-header">
+        <div class="brand-badge">SEASON 2026/27</div>
+        <h1 class="brand-title">EURO FOOTBALL <span>PRO MANAGER</span></h1>
+        <p class="brand-sub" data-i18n="start_subtitle">Gerenciamento de futebol europeu em tempo real</p>
+      </div>
+
+      <div class="lang-selector-box">
+        <span data-i18n="select_language">Idioma / Lingua</span>
+        <div class="lang-buttons">
+          <button id="btn-lang-pt" class="btn-lang active" onclick="App.setLanguage('PT')">🇧🇷 Português (BR)</button>
+          <button id="btn-lang-it" class="btn-lang" onclick="App.setLanguage('IT')">🇮🇹 Italiano</button>
+        </div>
+      </div>
+
+      <div id="continue-save-box" class="card highlight-card hidden">
+        <div class="continue-info">
+          <strong data-i18n="save_found">Carreira Salva Encontrada</strong>
+          <p id="continue-save-desc"></p>
+        </div>
+        <div class="continue-actions">
+          <button class="btn btn-primary" onclick="App.continueSave()" data-i18n="btn_continue">Continuar Carreira</button>
+          <button class="btn btn-ghost" onclick="App.openSaveModal()" data-i18n="btn_import_save">Importar Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title" data-i18n="new_career_title">Nova Carreira de Técnico</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label data-i18n="manager_name">Nome do Técnico</label>
+            <input type="text" id="mgr-name" value="Alex Silva" maxlength="28" />
+          </div>
+          <div class="form-group">
+            <label data-i18n="manager_age">Idade</label>
+            <input type="number" id="mgr-age" value="36" min="25" max="70" />
+          </div>
+          <div class="form-group">
+            <label data-i18n="manager_nat">Nacionalidade</label>
+            <select id="mgr-nat">
+              <option value="BR">🇧🇷 Brasil</option>
+              <option value="IT">🇮🇹 Italia</option>
+              <option value="GB">🏴󠁧󠁢󠁥󠁮󠁧󠁿 England</option>
+              <option value="ES">🇪🇸 España</option>
+              <option value="DE">🇩🇪 Deutschland</option>
+              <option value="FR">🇫🇷 France</option>
+              <option value="NL">🇳🇱 Nederland</option>
+              <option value="PT">🇵🇹 Portugal</option>
+              <option value="AR">🇦🇷 Argentina</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="mt-12 block-label" data-i18n="manager_profile">Perfil Tático</label>
+        <div class="profile-grid" id="profile-selector">
+          <div class="profile-card selected" data-profile="strategist" onclick="App.selectProfile('strategist')">
+            <div class="profile-icon">🧠</div>
+            <strong data-i18n="prof_strategist">Estrategista</strong>
+            <small data-i18n="prof_strategist_desc">+5% bônus tático e ajustes no intervalo</small>
+          </div>
+          <div class="profile-card" data-profile="youth" onclick="App.selectProfile('youth')">
+            <div class="profile-icon">🌱</div>
+            <strong data-i18n="prof_youth">Formador de Base</strong>
+            <small data-i18n="prof_youth_desc">+15% XP para jogadores ≤ 21 anos</small>
+          </div>
+          <div class="profile-card" data-profile="man_manager" onclick="App.selectProfile('man_manager')">
+            <div class="profile-icon">🔥</div>
+            <strong data-i18n="prof_man_manager">Gestor de Vestiário</strong>
+            <small data-i18n="prof_man_manager_desc">-30% queda moral em derrotas, +1% química/sem</small>
+          </div>
+          <div class="profile-card" data-profile="negotiator" onclick="App.selectProfile('negotiator')">
+            <div class="profile-icon">💼</div>
+            <strong data-i18n="prof_negotiator">Negociador</strong>
+            <small data-i18n="prof_negotiator_desc">-10% custo em transferências e renovações</small>
+          </div>
+        </div>
+
+        <div class="form-grid mt-12">
+          <div class="form-group">
+            <label data-i18n="choose_country">País</label>
+            <select id="start-country" onchange="App.populateStartClubs()"></select>
+          </div>
+          <div class="form-group">
+            <label data-i18n="choose_division">Divisão</label>
+            <select id="start-division" onchange="App.populateStartClubs()">
+              <option value="1" data-i18n="div_1">1ª Divisão</option>
+              <option value="2" data-i18n="div_2">2ª Divisão</option>
+            </select>
+          </div>
+          <div class="form-group full-span">
+            <label data-i18n="choose_club">Clube Inicial</label>
+            <select id="start-club"></select>
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-lg mt-16" onclick="App.startNewCareer()" data-i18n="btn_start_career">
+          Iniciar Temporada 2026/27
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APP PRINCIPAL -->
+  <div id="game-screen" class="screen">
+    <!-- BARRA SUPERIOR FIXA -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div id="top-club-logo" class="club-crest-sm"></div>
+        <div class="top-club-meta">
+          <div id="top-club-name" class="top-club-name">Club</div>
+          <div id="top-season-week" class="top-sub">2026/27 • S1</div>
+        </div>
+      </div>
+      <div class="topbar-stats">
+        <div class="stat-pill">
+          <span class="stat-label" data-i18n="lbl_cash">Caixa</span>
+          <strong id="top-cash">€0M</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label" data-i18n="lbl_pos">Pos</span>
+          <strong id="top-pos">-</strong>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" onclick="App.switchTab('career')" title="Carreira">👔</button>
+        <button class="icon-btn" onclick="App.openSaveModal()" title="Save">💾</button>
+      </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main id="main-content" class="main-content"></main>
+
+    <!-- BARRA DE NAVEGAÇÃO INFERIOR (MOBILE-FIRST) -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="home" onclick="App.switchTab('home')">
+        <span class="nav-icon">🏟️</span>
+        <span data-i18n="tab_home">Início</span>
+      </button>
+      <button class="nav-item" data-tab="squad" onclick="App.switchTab('squad')">
+        <span class="nav-icon">👕</span>
+        <span data-i18n="tab_squad">Elenco</span>
+      </button>
+      <button class="nav-item" data-tab="market" onclick="App.switchTab('market')">
+        <span class="nav-icon">🤝</span>
+        <span data-i18n="tab_market">Mercado</span>
+      </button>
+      <button class="nav-item" data-tab="tables" onclick="App.switchTab('tables')">
+        <span class="nav-icon">🏆</span>
+        <span data-i18n="tab_tables">Tabelas</span>
+      </button>
+      <button class="nav-item" data-tab="finances" onclick="App.switchTab('finances')">
+        <span class="nav-icon">💰</span>
+        <span data-i18n="tab_finances">Finanças</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL GENÉRICO (SAVE, JOGADOR, PARTIDA) -->
+  <div id="modal-overlay" class="modal-overlay hidden" onclick="App.closeModal(event)">
+    <div id="modal-box" class="modal-box" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- SCRIPTS MODULARES -->
+  <script>window.EFPM_DATA = { countries: {} };</script>
+  <script src="i18n.js"></script>
+  <script src="data/eng.js"></script>
+  <script src="data/ita.js"></script>
+  <!-- Fase 2: esp.js, ger.js, fra.js, ned.js serão plugados aqui -->
+  <script src="app.js"></script>
+</body>
+</html>
