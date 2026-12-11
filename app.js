@@ -34,13 +34,15 @@ const App = {
   },
 
   t(key) {
-    return (window.I18N[this.lang] && window.I18N[this.lang][key]) || key;
+    return (window.I18N && window.I18N[this.lang] && window.I18N[this.lang][key]) || key;
   },
 
   setLanguage(lang) {
     this.lang = lang;
-    document.getElementById("btn-lang-pt").classList.toggle("active", lang === "PT");
-    document.getElementById("btn-lang-it").classList.toggle("active", lang === "IT");
+    const btnPt = document.getElementById("btn-lang-pt");
+    const btnIt = document.getElementById("btn-lang-it");
+    if (btnPt) btnPt.classList.toggle("active", lang === "PT");
+    if (btnIt) btnIt.classList.toggle("active", lang === "IT");
     if (this.state) {
       this.state.lang = lang;
       this.saveToStorage();
@@ -65,7 +67,13 @@ const App = {
   populateStartCountries() {
     const sel = document.getElementById("start-country");
     sel.innerHTML = "";
-    Object.values(window.EFPM_DATA.countries).forEach(c => {
+    const countries = Object.values((window.EFPM_DATA && window.EFPM_DATA.countries) || {});
+    if (!countries.length) {
+      sel.innerHTML = `<option value="">Erro: data/eng.js e data/ita.js não carregados</option>`;
+      document.getElementById("start-club").innerHTML = `<option value="">Verifique a pasta data/</option>`;
+      return;
+    }
+    countries.forEach(c => {
       const opt = document.createElement("option");
       opt.value = c.code;
       opt.textContent = `${c.flag} ${c.name}`;
@@ -76,8 +84,10 @@ const App = {
 
   populateStartClubs() {
     const countryCode = document.getElementById("start-country").value;
+    const countryObj = window.EFPM_DATA && window.EFPM_DATA.countries[countryCode];
+    if (!countryObj) return;
     const div = Number(document.getElementById("start-division").value);
-    const clubs = window.EFPM_DATA.countries[countryCode].clubs.filter(c => c.division === div);
+    const clubs = countryObj.clubs.filter(c => c.division === div);
     const sel = document.getElementById("start-club");
     sel.innerHTML = "";
     clubs.forEach(c => {
@@ -89,88 +99,109 @@ const App = {
   },
 
   checkExistingSave() {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
     try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
       const parsed = JSON.parse(raw);
       const club = parsed.clubs[parsed.userClubId];
       document.getElementById("continue-save-box").classList.remove("hidden");
       document.getElementById("continue-save-desc").textContent =
         `${parsed.manager.name} • ${club ? club.name : this.t("unemployed")} • ${parsed.season} (S${parsed.week})`;
-    } catch (e) {}
+    } catch (e) {
+      console.warn("Erro ao verificar save:", e);
+    }
   },
 
   continueSave() {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
-    this.state = JSON.parse(raw);
-    this.lang = this.state.lang || "PT";
-    this.enterGame();
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      this.state = JSON.parse(raw);
+      this.lang = this.state.lang || "PT";
+      this.enterGame();
+    } catch (e) {
+      alert("Erro ao continuar save: " + e.message);
+    }
   },
 
   startNewCareer() {
-    const name = document.getElementById("mgr-name").value.trim() || "Alex Silva";
-    const age = Number(document.getElementById("mgr-age").value) || 36;
-    const nat = document.getElementById("mgr-nat").value;
-    const clubId = document.getElementById("start-club").value;
+    try {
+      const name = document.getElementById("mgr-name").value.trim() || "Alex Silva";
+      const age = Number(document.getElementById("mgr-age").value) || 36;
+      const nat = document.getElementById("mgr-nat").value;
+      const clubId = document.getElementById("start-club").value;
 
-    const clubs = {};
-    const leagues = {};
-    Object.values(window.EFPM_DATA.countries).forEach(country => {
-      [1, 2].forEach(div => {
-        const key = `${country.code}_${div}`;
-        const divClubs = country.clubs.filter(c => c.division === div);
-        divClubs.forEach(c => {
-          clubs[c.id] = JSON.parse(JSON.stringify(c));
-          clubs[c.id].trophies = [];
-          clubs[c.id].chemistry = 72;
-          clubs[c.id].formation = "4-3-3";
-          clubs[c.id].stance = "balanced";
-          clubs[c.id].sponsorBoostWeeks = 0;
+      if (!clubId) {
+        alert("Selecione um clube inicial válido.");
+        return;
+      }
+
+      const clubs = {};
+      const leagues = {};
+      Object.values(window.EFPM_DATA.countries).forEach(country => {
+        [1, 2].forEach(div => {
+          const key = `${country.code}_${div}`;
+          const divClubs = country.clubs.filter(c => c.division === div);
+          divClubs.forEach(c => {
+            clubs[c.id] = JSON.parse(JSON.stringify(c));
+            clubs[c.id].trophies = [];
+            clubs[c.id].chemistry = 72;
+            clubs[c.id].formation = "4-3-3";
+            clubs[c.id].stance = "balanced";
+            clubs[c.id].sponsorBoostWeeks = 0;
+          });
+          leagues[key] = {
+            country: country.code,
+            division: div,
+            name: country.divisions[div].name,
+            rules: country.divisions[div],
+            clubIds: divClubs.map(c => c.id),
+            table: this.initTable(divClubs.map(c => c.id)),
+            fixtures: this.generateRoundRobin(divClubs.map(c => c.id))
+          };
         });
-        leagues[key] = {
-          country: country.code,
-          division: div,
-          name: country.divisions[div].name,
-          rules: country.divisions[div],
-          clubIds: divClubs.map(c => c.id),
-          table: this.initTable(divClubs.map(c => c.id)),
-          fixtures: this.generateRoundRobin(divClubs.map(c => c.id))
-        };
       });
-    });
 
-    const userClub = clubs[clubId];
-    this.state = {
-      version: 1,
-      lang: this.lang,
-      season: "2026/27",
-      seasonNum: 1,
-      week: 1,
-      maxWeeks: 46,
-      userClubId: clubId,
-      firedFromClubId: null,
-      manager: {
-        name, age, nat,
-        profile: this.selectedProfile,
-        reputation: Math.max(25, userClub.reputation - 20),
-        boardConfidence: 70,
-        record: { w: 0, d: 0, l: 0 },
-        trophies: [],
-        history: [{ clubId, clubName: userClub.name, tag: userClub.tag, color: userClub.color, from: "2026/27", to: "Atual", w: 0, d: 0, l: 0, trophies: 0, reason: "" }]
-      },
-      clubs,
-      leagues,
-      trainedThisWeek: false,
-      specialActionDone: false,
-      doubleXpWeek: false,
-      aiOffers: [],
-      financesLog: []
-    };
+      const userClub = clubs[clubId];
+      if (!userClub) {
+        alert("Clube não encontrado na base de dados.");
+        return;
+      }
 
-    this.tableSelection = { country: userClub.country, division: userClub.division };
-    this.saveToStorage();
-    this.enterGame();
+      this.state = {
+        version: 1,
+        lang: this.lang,
+        season: "2026/27",
+        seasonNum: 1,
+        week: 1,
+        maxWeeks: 46,
+        userClubId: clubId,
+        firedFromClubId: null,
+        manager: {
+          name, age, nat,
+          profile: this.selectedProfile,
+          reputation: Math.max(25, userClub.reputation - 20),
+          boardConfidence: 70,
+          record: { w: 0, d: 0, l: 0 },
+          trophies: [],
+          history: [{ clubId, clubName: userClub.name, tag: userClub.tag, color: userClub.color, from: "2026/27", to: "Atual", w: 0, d: 0, l: 0, trophies: 0, reason: "" }]
+        },
+        clubs,
+        leagues,
+        trainedThisWeek: false,
+        specialActionDone: false,
+        doubleXpWeek: false,
+        aiOffers: [],
+        financesLog: []
+      };
+
+      this.tableSelection = { country: userClub.country, division: userClub.division };
+      this.saveToStorage();
+      this.enterGame();
+    } catch (err) {
+      alert("Erro ao iniciar carreira: " + err.message);
+      console.error(err);
+    }
   },
 
   initTable(ids) {
@@ -205,7 +236,11 @@ const App = {
   },
 
   saveToStorage() {
-    if (this.state) localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+    try {
+      if (this.state) localStorage.setItem(SAVE_KEY, JSON.stringify(this.state));
+    } catch (e) {
+      console.warn("Save local indisponível:", e);
+    }
   },
 
   switchTab(tab) {
@@ -270,7 +305,6 @@ const App = {
   },
 
   getCurrentRoundIndex(league) {
-    // Semanas 4, 12, 24, 34 são Semanas Livres / Data FIFA
     const freeWeeks = [4, 12, 24, 34];
     if (freeWeeks.includes(this.state.week)) return -1;
     const passedFree = freeWeeks.filter(w => w < this.state.week).length;
@@ -970,7 +1004,6 @@ const App = {
   },
 
   advanceWeek() {
-    // Simula todas as outras partidas da rodada atual em todas as ligas
     Object.values(this.state.leagues).forEach(league => {
       const rIdx = this.getCurrentRoundIndex(league);
       if (rIdx >= 0) {
@@ -986,7 +1019,6 @@ const App = {
       }
     });
 
-    // Economia semanal e recuperação
     const club = this.getUserClub();
     if (club) {
       const wages = club.squad.reduce((s, p) => s + p.salary, 0);
@@ -1003,7 +1035,6 @@ const App = {
       });
       if (this.state.manager.profile === "man_manager") club.chemistry = Math.min(100, club.chemistry + 1);
 
-      // Chance de proposta da IA
       if (Math.random() < 0.25 && this.state.aiOffers.length < 2) {
         const p = club.squad[Math.floor(Math.random() * club.squad.length)];
         const buyers = Object.values(this.state.clubs).filter(c => c.id !== club.id && c.cash > 15e6);
@@ -1132,4 +1163,5 @@ const App = {
   }
 };
 
+window.App = App;
 window.addEventListener("DOMContentLoaded", () => App.init());
